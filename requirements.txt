@@ -1,0 +1,5 @@
+joblib
+streamlit
+pandas
+lightgbm
+scikit-learn
