@@ -20,6 +20,7 @@ def load_history():
 
 
 model, features = load_model()
+features = ['store','item','year','month','day','dayofweek','weekofyear','lag_7','lag_28','rolling_mean_7','rolling_mean_28']
 history = load_history()
 
 # User input
