@@ -1,12 +1,9 @@
 import joblib
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(
-    page_title="Sales Demand Forecasting",
-    page_icon="📈",
-    layout="wide"
-)
+st.set_page_config(page_title="Sales Demand Forecasting", page_icon="📈", layout="wide")
 
 st.markdown("""
 <style>
@@ -32,42 +29,30 @@ def load_model():
 
 @st.cache_data
 def load_history():
-    df = pd.read_csv("history.csv", parse_dates=["date"])
-    return df
+    return pd.read_csv("history.csv", parse_dates=["date"])
 
 model, features = load_model()
-features = ['store','item','year','month','day','dayofweek','weekofyear','lag_7','lag_28','rolling_mean_7','rolling_mean_28']
 
-# Sidebar - Choose data source
 with st.sidebar:
     st.header("📂 Choose Data Source")
-    data_source = st.radio(
-        "Where should the data come from?",
-        ["Demo Data", "Upload My CSV"]
-    )
-
+    data_source = st.radio("Where should the data come from?", ["Demo Data", "Upload My CSV"])
     uploaded_file = None
     if data_source == "Upload My CSV":
         uploaded_file = st.file_uploader("Upload your sales CSV", type=["csv"])
         st.caption("Your CSV must contain these 4 columns:")
         st.code("date,store,item,sales\n2026-12-01,1,1,20\n2026-12-02,1,1,25")
-
     st.divider()
 
-# Load data - demo or user uploaded
 if data_source == "Demo Data":
     history = load_history()
 else:
     if uploaded_file is None:
         st.info("👈 Please upload your CSV file from the left sidebar to continue.")
         st.subheader("Your CSV should look like this:")
-        sample = pd.DataFrame({
+        st.dataframe(pd.DataFrame({
             "date": ["2026-12-01", "2026-12-02", "2026-12-03"],
-            "store": [1, 1, 1],
-            "item": [1, 1, 1],
-            "sales": [20, 25, 18]
-        })
-        st.dataframe(sample, hide_index=True)
+            "store": [1, 1, 1], "item": [1, 1, 1], "sales": [20, 25, 18]
+        }), hide_index=True)
         st.warning("Note: At least 35 days of data are required for each Store-Item combination.")
         st.stop()
 
@@ -87,7 +72,6 @@ else:
     history = history[needed].dropna()
     st.success(f"✅ File loaded successfully! Found {len(history)} rows.")
 
-# Sidebar - Store / Item selection
 store_list = sorted(history["store"].unique().tolist())
 item_list = sorted(history["item"].unique().tolist())
 
@@ -99,11 +83,7 @@ with st.sidebar:
     st.info("Select a Store and Item, then click the Predict button.")
     predict_btn = st.button("🔮 Predict Next 30 Days", use_container_width=True, type="primary")
 
-# Data for selected store-item
-data_all = (
-    history[(history["store"] == store) & (history["item"] == item)]
-    .sort_values("date")
-)
+data_all = history[(history["store"] == store) & (history["item"] == item)].sort_values("date")
 data = data_all.tail(90)
 
 if data.empty:
@@ -111,10 +91,9 @@ if data.empty:
     st.stop()
 
 if len(data_all) < 35:
-    st.warning(f"Only {len(data_all)} days of data found for this Store-Item. At least 35 days are required for forecasting.")
+    st.warning(f"Only {len(data_all)} days of data found. At least 35 days are required for forecasting.")
     st.stop()
 
-# Summary cards
 st.subheader(f"🏪 Store {store}  |  📦 Item {item}")
 
 c1, c2, c3, c4 = st.columns(4)
@@ -124,11 +103,9 @@ c3.metric("Last 30 Days Average", round(data.tail(30)["sales"].mean(), 1))
 c4.metric("Last 90 Days Maximum", int(data["sales"].max()))
 
 st.divider()
-
 st.subheader("📊 Last 90 Days Sales")
 st.line_chart(data.set_index("date")["sales"], height=320, color="#ff4b4b")
 
-# Prediction
 if predict_btn:
     sales = data_all["sales"].astype(float).tolist()
     last_date = data_all["date"].max()
@@ -137,7 +114,6 @@ if predict_btn:
     with st.spinner("Running forecast model..."):
         for i in range(1, 31):
             d = last_date + pd.Timedelta(days=i)
-
             row = {
                 "store": store,
                 "item": item,
@@ -146,16 +122,20 @@ if predict_btn:
                 "day": d.day,
                 "dayofweek": d.dayofweek,
                 "weekofyear": int(d.isocalendar().week),
+                "is_weekend": int(d.dayofweek >= 5),
+                "lag_1": sales[-1],
+                "lag_2": sales[-2],
+                "lag_3": sales[-3],
                 "lag_7": sales[-7],
+                "lag_14": sales[-14],
                 "lag_28": sales[-28],
-                "rolling_mean_7": sum(sales[-13:-6]) / 7,
-                "rolling_mean_28": sum(sales[-34:-6]) / 28,
+                "rolling_mean_7": float(np.mean(sales[-7:])),
+                "rolling_mean_28": float(np.mean(sales[-28:])),
+                "rolling_std_7": float(np.std(sales[-7:], ddof=1)),
+                "trend_7": sales[-1] - sales[-7],
             }
-
             X = pd.DataFrame([row])[features]
-            pred = float(model.predict(X)[0])
-            pred = max(0.0, pred)
-
+            pred = max(0.0, float(model.predict(X)[0]))
             sales.append(pred)
             rows.append({"date": d, "predicted_sales": round(pred, 2)})
 
@@ -187,4 +167,4 @@ else:
     st.info("👈 Click **Predict Next 30 Days** in the left sidebar to generate the forecast.")
 
 st.divider()
-st.caption("🤖 Model: Machine Learning | Data Source: Demo or User Upload | Forecast Horizon: Next 30 Days")
+st.caption("🤖 Model: HistGradientBoosting | MAE: 5.64 | Forecast Horizon: Next 30 Days")
