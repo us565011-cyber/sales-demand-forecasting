@@ -12,27 +12,29 @@ st.title("📈 Sales Demand Forecasting")
 st.caption("Store aur Item select karo, model next 30 days ki sales predict karega.")
 st.divider()
 
-
 @st.cache_resource
 def load_model():
     model = joblib.load("forecast_model.pkl")
     features = joblib.load("forecast_features.pkl")
     return model, list(features)
 
-
 @st.cache_data
 def load_history():
     df = pd.read_csv("history.csv", parse_dates=["date"])
     return df
 
-
 model, features = load_model()
 features = ['store','item','year','month','day','dayofweek','weekofyear','lag_7','lag_28','rolling_mean_7','rolling_mean_28']
 history = load_history()
 
-# User input
-store = st.selectbox("Store", list(range(1, 11)))
-item = st.selectbox("Item", list(range(1, 51)))
+# Sidebar
+with st.sidebar:
+    st.header("⚙️ Select karo")
+    store = st.selectbox("🏪 Store", list(range(1, 11)))
+    item = st.selectbox("📦 Item", list(range(1, 51)))
+    st.divider()
+    st.info("Pehle Store/Item select karo, phir Predict button dabao.")
+    predict_btn = st.button("🔮 Predict Next 30 Days", use_container_width=True, type="primary")
 
 # Selected store-item ka data
 data = (
@@ -45,43 +47,79 @@ if data.empty:
     st.warning("Is Store-Item ka data nahi mila.")
     st.stop()
 
-# Last 90 din ka chart
-st.subheader("Last 90 days sales")
-st.line_chart(data.set_index("date")["sales"])
+# Upar wale 4 card
+st.subheader(f"🏪 Store {store}  |  📦 Item {item}")
 
-# Predict button
-if st.button("Predict"):
-    sales = data["sales"].astype(float).tolist()  # asli history
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Last Day Sales", int(data.iloc[-1]["sales"]))
+c2.metric("Last 7 Days Avg", round(data.tail(7)["sales"].mean(), 1))
+c3.metric("Last 30 Days Avg", round(data.tail(30)["sales"].mean(), 1))
+c4.metric("Last 90 Days Max", int(data["sales"].max()))
+
+st.divider()
+
+# Last 90 din ka chart
+st.subheader("📊 Last 90 Days Sales")
+st.line_chart(data.set_index("date")["sales"], height=320)
+
+# Predict
+if predict_btn:
+    sales = data["sales"].astype(float).tolist()
     last_date = data["date"].max()
     rows = []
 
-    for i in range(1, 31):
-        d = last_date + pd.Timedelta(days=i)
+    with st.spinner("Model predict kar raha hai..."):
+        for i in range(1, 31):
+            d = last_date + pd.Timedelta(days=i)
 
-        # pichhle data (history + ab tak ki prediction) se features
-        row = {
-            "store": store,
-            "item": item,
-            "year": d.year,
-            "month": d.month,
-            "day": d.day,
-            "dayofweek": d.dayofweek,
-            "weekofyear": int(d.isocalendar().week),
-            "lag_7": sales[-7],
-            "lag_28": sales[-28],
-            "rolling_mean_7": sum(sales[-13:-6]) / 7,
-            "rolling_mean_28": sum(sales[-34:-6]) / 28,
-        }
+            row = {
+                "store": store,
+                "item": item,
+                "year": d.year,
+                "month": d.month,
+                "day": d.day,
+                "dayofweek": d.dayofweek,
+                "weekofyear": int(d.isocalendar().week),
+                "lag_7": sales[-7],
+                "lag_28": sales[-28],
+                "rolling_mean_7": sum(sales[-13:-6]) / 7,
+                "rolling_mean_28": sum(sales[-34:-6]) / 28,
+            }
 
-        X = pd.DataFrame([row])[features]  # same order jo pkl me hai
-        pred = float(model.predict(X)[0])
-        pred = max(0.0, pred)  # negative ho to 0
+            X = pd.DataFrame([row])[features]
+            pred = float(model.predict(X)[0])
+            pred = max(0.0, pred)
 
-        sales.append(pred)  # agle din ke liye prediction jod do
-        rows.append({"date": d, "predicted_sales": round(pred, 2)})
+            sales.append(pred)
+            rows.append({"date": d, "predicted_sales": round(pred, 2)})
 
     result = pd.DataFrame(rows)
 
-    st.subheader("Next 30 days forecast")
-    st.line_chart(result.set_index("date")["predicted_sales"])
-    st.dataframe(result, use_container_width=True)
+    st.divider()
+    st.success("✅ Prediction ready hai!")
+
+    # Forecast ke 3 card
+    f1, f2, f3 = st.columns(3)
+    f1.metric("Next 30 Days Total", int(result["predicted_sales"].sum()))
+    f2.metric("Daily Average", round(result["predicted_sales"].mean(), 1))
+    f3.metric("Highest Day", round(result["predicted_sales"].max(), 1))
+
+    st.subheader("🔮 Next 30 Days Forecast")
+    st.line_chart(result.set_index("date")["predicted_sales"], height=320)
+
+    # Table + Download side by side
+    left, right = st.columns([3, 1])
+
+    with left:
+        st.dataframe(result, use_container_width=True, hide_index=True)
+
+    with right:
+        st.download_button(
+            "⬇️ Download CSV",
+            result.to_csv(index=False),
+            file_name=f"forecast_store{store}_item{item}.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+else:
+    st.info("👈 Left sidebar se **Predict Next 30 Days** button dabao, forecast yaha dikhega.")
