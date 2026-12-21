@@ -8,6 +8,18 @@ st.set_page_config(
     layout="wide"
 )
 
+st.markdown("""
+<style>
+.block-container { padding-top: 2rem; }
+[data-testid="stMetric"] {
+    background: #1e1e1e;
+    border: 1px solid #333;
+    padding: 15px;
+    border-radius: 12px;
+}
+</style>
+""", unsafe_allow_html=True)
+
 st.title("📈 Sales Demand Forecasting")
 st.caption("Store aur Item select karo, model next 30 days ki sales predict karega.")
 st.divider()
@@ -58,9 +70,9 @@ c4.metric("Last 90 Days Max", int(data["sales"].max()))
 
 st.divider()
 
-# Last 90 din ka chart
+# Last 90 din ka chart - RED
 st.subheader("📊 Last 90 Days Sales")
-st.line_chart(data.set_index("date")["sales"], height=320)
+st.line_chart(data.set_index("date")["sales"], height=320, color="#ff4b4b")
 
 # Predict
 if predict_btn:
@@ -98,16 +110,15 @@ if predict_btn:
     st.divider()
     st.success("✅ Prediction ready hai!")
 
-    # Forecast ke 3 card
     f1, f2, f3 = st.columns(3)
     f1.metric("Next 30 Days Total", int(result["predicted_sales"].sum()))
     f2.metric("Daily Average", round(result["predicted_sales"].mean(), 1))
     f3.metric("Highest Day", round(result["predicted_sales"].max(), 1))
 
+    # Forecast chart - GREEN
     st.subheader("🔮 Next 30 Days Forecast")
-    st.line_chart(result.set_index("date")["predicted_sales"], height=320)
+    st.line_chart(result.set_index("date")["predicted_sales"], height=320, color="#00c853")
 
-    # Table + Download side by side
     left, right = st.columns([3, 1])
 
     with left:
@@ -123,3 +134,6 @@ if predict_btn:
         )
 else:
     st.info("👈 Left sidebar se **Predict Next 30 Days** button dabao, forecast yaha dikhega.")
+
+st.divider()
+st.caption("🤖 Model: Machine Learning | Data: Store Item Demand Forecasting | Forecast: Next 30 Days")
