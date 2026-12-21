@@ -2,8 +2,15 @@ import joblib
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Sales Demand Forecasting")
-st.title("Sales Demand Forecasting")
+st.set_page_config(
+    page_title="Sales Demand Forecasting",
+    page_icon="📈",
+    layout="wide"
+)
+
+st.title("📈 Sales Demand Forecasting")
+st.caption("Store aur Item select karo, model next 30 days ki sales predict karega.")
+st.divider()
 
 
 @st.cache_resource
